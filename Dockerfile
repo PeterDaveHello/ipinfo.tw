@@ -34,10 +34,14 @@ COPY nginx/conf.d/*           /etc/nginx/conf.d/
 # GoogleContainerTools/kaniko#1278 workaround
 RUN test -e /var/run || ln -s /run /var/run
 
+# Use the account created by the Alpine nginx package.
+# hadolint ignore=DL3066
 USER nginx
 
 RUN nginx -t 1>&2
 
+# The shell maps every wget failure to Docker health status 1.
+# hadolint ignore=DL3025
 HEALTHCHECK --timeout=10s --start-period=5s CMD wget -O /dev/null http://127.0.0.1:8080 || exit 1
 
 EXPOSE 8080
