@@ -1,0 +1,46 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  gixy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check nginx configuration
+        run: docker run --rm -v "$PWD/nginx:/etc/nginx:ro" yandex/gixy /etc/nginx/nginx.conf
+
+  hadolint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint Dockerfile
+        run: docker run --rm -i -v "$PWD/.hadolint.yml:/.hadolint.yml:ro" hadolint/hadolint < Dockerfile
+
+  docker_build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build Docker image
+        env:
+          MAXMIND_LICENSE_KEY: ${{ secrets.MAXMIND_LICENSE_KEY }}
+          DOCKERFILE_PATH: Dockerfile
+          IMAGE_NAME: ipinfo.tw:${{ github.sha }}
+        run: |
+          : "${MAXMIND_LICENSE_KEY:?Set MAXMIND_LICENSE_KEY in GitHub Actions secrets}"
+          ./hooks/build
+      - name: List Docker images
+        run: docker images
